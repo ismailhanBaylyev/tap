@@ -1,0 +1,11 @@
+# index files (can be hundreds of megabytes)
+*.db
+*.db.lock
+
+# binaries
+/tap
+*.exe
+
+.idea/
+.vscode/
+.DS_Store

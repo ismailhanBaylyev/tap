@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap — панель управления</title>
+<link rel="stylesheet" href="/assets/admin/style.css">
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="/">Tap</a>
+  <span class="muted small">панель управления</span>
+  <span id="state" class="badge off">…</span>
+  <span class="sp"></span>
+  <button class="ctl" id="btnPause" style="display:none" onclick="control('pause')">⏸ Пауза</button>
+  <button class="ctl warn" id="btnResume" style="display:none" onclick="control('resume')">▶ Продолжить</button>
+</div>
+<div class="wrap">
+  <div class="cards">
+    <div class="card"><b id="cDocs">—</b><span>страниц в индексе</span></div>
+    <div class="card"><b id="cQueue">—</b><span>в очереди</span></div>
+    <div class="card"><b id="cIndexed">—</b><span>за сессию</span></div>
+    <div class="card"><b id="cRemoved">—</b><span>удалено (404/noindex)</span></div>
+    <div class="card"><b id="cWorkers">—</b><span>потоков индексации</span></div>
+    <div class="card"><b id="cDomains">—</b><span>доменов известно</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-p="pDomains">Домены</button>
+    <button class="tab" data-p="pQueue">Очередь</button>
+    <button class="tab" data-p="pRecent">Последние индексации</button>
+    <button class="tab" data-p="pSettings">Настройки</button>
+  </div>
+
+  <div class="panel on" id="pDomains">
+    <details class="legend">
+      <summary>Что означают статусы доменов?</summary>
+      <dl>
+        <dt><span class="st allowed">allowed</span></dt>
+        <dd>Зона <b>.tm</b> (включая .com.tm и поддомены любого уровня). Индексируется всегда,
+            на любом языке — статус присваивается автоматически при первом обнаружении домена.</dd>
+        <dt><span class="st probing">probing</span></dt>
+        <dd>Домен зоны <b>.com</b> «на испытании»: краулер просматривает первые N страниц
+            (настройка «Probe») и ищет туркменский язык — характерные буквы (ň, ý, ş, ä)
+            и частотные слова (bilen, üçin, welaýat...). Столбец «Probe» показывает,
+            сколько страниц уже проверено.</dd>
+        <dt><span class="st confirmed">confirmed</span></dt>
+        <dd>На одной из probe-страниц найден туркменский → домен подтверждён и дальше
+            индексируется <b>целиком, на всех языках</b>. Страницы, просмотренные до
+            подтверждения, доиндексируются повторным визитом.</dd>
+        <dt><span class="st rejected">rejected</span></dt>
+        <dd>За N probe-страниц туркменский не найден → домен отклонён и больше не обходится.
+            Чтобы дать домену второй шанс, увеличьте «Probe» в настройках и добавьте его
+            заново через <code>/crawl?url=...</code>.</dd>
+      </dl>
+    </details>
+    <div class="toolbar">
+      <input type="text" id="dSearch" placeholder="Поиск домена...">
+      <div class="chips" id="dZone"><span class="lbl">Зоны:</span>
+        <span class="chip" data-v="tm">.tm</span>
+        <span class="chip" data-v="com">.com</span>
+        <span class="chip" data-v="any">any</span>
+      </div>
+      <div class="chips" id="dStatus"><span class="lbl">Статусы:</span>
+        <span class="chip" data-v="allowed">allowed</span>
+        <span class="chip" data-v="confirmed">confirmed</span>
+        <span class="chip" data-v="probing">probing</span>
+        <span class="chip" data-v="rejected">rejected</span>
+      </div>
+      <span class="muted small" id="dCount"></span>
+    </div>
+    <table><thead><tr><th>Домен</th><th>Зона</th><th>Статус</th><th>Страниц</th><th>Probe</th></tr></thead><tbody id="dBody"></tbody></table>
+    <div class="pager" id="dPager"></div>
+  </div>
+
+  <div class="panel" id="pQueue">
+    <div class="toolbar">
+      <div class="chips" id="qType"><span class="lbl">Тип:</span>
+        <span class="chip" data-v="new">новые</span>
+        <span class="chip" data-v="recrawl">переобход</span>
+      </div>
+      <span class="muted small" id="qCount"></span>
+    </div>
+    <table><thead><tr><th>URL</th><th>Глубина</th><th>Тип</th></tr></thead><tbody id="qBody"></tbody></table>
+    <div class="pager" id="qPager"></div>
+  </div>
+
+  <div class="panel" id="pRecent">
+    <table><thead><tr><th>URL</th><th>Заголовок</th><th>Визит</th><th>Переобход через</th></tr></thead><tbody id="rBody"></tbody></table>
+    <div class="pager" id="rPager"></div>
+  </div>
+
+  <div class="panel" id="pSettings">
+    <form class="settings" onsubmit="return saveSettings(event)">
+      <label>Потоков индексации (воркеров)</label>
+      <input type="number" id="sWorkers" min="1" max="256">
+      <div class="hint">Каждый поток обрабатывает одну страницу за раз. Больше потоков — быстрее
+        обход <b>многих доменов</b> одновременно; скорость по одному сайту ограничена вежливостью
+        (пауза к хосту ниже), сколько бы потоков ни было. Изменяется без перезапуска.</div>
+      <label>Максимум страниц на домен</label>
+      <input type="number" id="sDomainlimit" min="1">
+      <label>Probe: страниц .com-домена для поиска туркменского</label>
+      <input type="number" id="sProbe" min="1">
+      <label>Пауза между запросами к одному хосту, мс</label>
+      <input type="number" id="sDelay" min="0">
+      <label>Базовый интервал переобхода, часов</label>
+      <input type="number" id="sRecrawl" min="0.01" step="0.5">
+      <div class="hint">Все изменения применяются сразу, сохраняются в БД и переживают перезапуск.</div>
+      <button class="ctl" type="submit">Сохранить</button><span id="saved">✓ сохранено</span>
+    </form>
+  </div>
+</div>
+<script src="/assets/admin/app.js"></script>
+</body>
+</html>
